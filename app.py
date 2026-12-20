@@ -424,23 +424,81 @@ with st.sidebar:
         label_visibility="collapsed"
     )
 
+    # 수급 상세 조건 세션 상태 초기화 (기본값: 추천 A - 외국인 단기 스윙형)
+    INVESTOR_OPTIONS = ["연기금", "투신", "사모", "금융투자", "기관합계", "투신+사모+연기금", "외국인", "외국인+연기금", "외국인+투신+연기금"]
+    PRESETS = {
+        "foreign_short": {
+            "label": "⚡ 외국인 단기 (기본)",
+            "help": "3년 백테스트 검증(추천 A): 외인 N=5, ABIM≥0.5%, Z≥1.5, M=20 (+20일 초과 +1.17%, t=2.40)",
+            "investor": "외국인", "accum_days": 5, "abim": 0.50, "zscore": 1.5, "lookback": 20, "dual": False,
+        },
+        "foreign_mid": {
+            "label": "📈 외국인 중기 추세",
+            "help": "3년 백테스트 검증(추천 B): 외인 N=20, ABIM≥1.0%, Z≥1.0, M=40 (+20일 초과 +1.60%, t=3.02)",
+            "investor": "외국인", "accum_days": 20, "abim": 1.00, "zscore": 1.0, "lookback": 40, "dual": False,
+        },
+        "samo_mid": {
+            "label": "🎯 사모 집중매집",
+            "help": "3년 백테스트 검증(추천 D): 사모 N=20, ABIM≥0.5%, Z≥1.0, M=40 (+20일 초과 +2.78%, t=4.50)",
+            "investor": "사모", "accum_days": 20, "abim": 0.50, "zscore": 1.0, "lookback": 40, "dual": False,
+        },
+    }
+
+    st.session_state.setdefault("sb_target_investor", "외국인")
+    st.session_state.setdefault("sb_accum_days", 5)
+    st.session_state.setdefault("sb_min_accum_intensity", 0.50)
+    st.session_state.setdefault("sb_min_zscore", 1.5)
+    st.session_state.setdefault("sb_zscore_lookback", 20)
+    st.session_state.setdefault("sb_require_dual", False)
+
+    def _apply_preset(preset_key: str):
+        p = PRESETS[preset_key]
+        st.session_state["sb_target_investor"] = p["investor"]
+        st.session_state["sb_accum_days"] = p["accum_days"]
+        st.session_state["sb_min_accum_intensity"] = p["abim"]
+        st.session_state["sb_min_zscore"] = p["zscore"]
+        st.session_state["sb_zscore_lookback"] = p["lookback"]
+        st.session_state["sb_require_dual"] = p["dual"]
+
     # 수급 주체 및 세부 필터
     st.markdown("<div style='font-size: 0.95rem; font-weight: 700; color: #e2e8f0; margin-bottom: 6px;'>🎯 수급 상세 조건</div>", unsafe_allow_html=True)
+
+    # 원클릭 검증 프리셋 버튼
+    st.markdown("<div style='font-size: 0.78rem; color: #94a3b8; margin-bottom: 6px;'>✨ 백테스트 검증 원클릭 프리셋</div>", unsafe_allow_html=True)
+    for p_key, p_cfg in PRESETS.items():
+        is_active = (
+            st.session_state["sb_target_investor"] == p_cfg["investor"]
+            and st.session_state["sb_accum_days"] == p_cfg["accum_days"]
+            and abs(st.session_state["sb_min_accum_intensity"] - p_cfg["abim"]) < 1e-6
+            and abs(st.session_state["sb_min_zscore"] - p_cfg["zscore"]) < 1e-6
+            and st.session_state["sb_zscore_lookback"] == p_cfg["lookback"]
+            and st.session_state["sb_require_dual"] == p_cfg["dual"]
+        )
+        st.button(
+            p_cfg["label"],
+            key=f"btn_preset_{p_key}",
+            on_click=_apply_preset,
+            args=(p_key,),
+            help=p_cfg["help"],
+            type="primary" if is_active else "secondary",
+            use_container_width=True,
+        )
+
     target_investor = st.selectbox(
-        "주 분석 수급 주체", 
-        ["연기금", "투신", "사모", "금융투자", "기관합계", "투신+사모+연기금", "외국인", "외국인+연기금", "외국인+투신+연기금"], 
-        index=6
+        "주 분석 수급 주체",
+        INVESTOR_OPTIONS,
+        key="sb_target_investor",
     )
 
-    accum_days = st.slider("누적 수급 계산 기간 N (일)", min_value=1, max_value=60, value=5)
-    min_accum_intensity = st.slider("시총 대비 누적 매집 비율 (%)", min_value=0.01, max_value=5.0, value=0.2, step=0.05)
+    accum_days = st.slider("누적 수급 계산 기간 N (일)", min_value=1, max_value=60, key="sb_accum_days")
+    min_accum_intensity = st.slider("시총 대비 누적 매집 비율 (%)", min_value=0.05, max_value=5.0, step=0.05, key="sb_min_accum_intensity")
 
     # Z-Score 조건
-    min_zscore = st.slider("당일 수급 Z-Score 최소치", min_value=-1.0, max_value=5.0, value=2.0, step=0.1)
-    zscore_lookback = st.slider("Z-Score 산출 룩백 기간 M (일)", min_value=5, max_value=60, value=20)
+    min_zscore = st.slider("당일 수급 Z-Score 최소치", min_value=-1.0, max_value=5.0, step=0.1, key="sb_min_zscore")
+    zscore_lookback = st.slider("Z-Score 산출 룩백 기간 M (일)", min_value=5, max_value=60, key="sb_zscore_lookback")
 
     # 양매수 필수 여부
-    require_dual = st.checkbox("당일 외인+기관 양매수 필수", value=False)
+    require_dual = st.checkbox("당일 외인+기관 양매수 필수", key="sb_require_dual")
 
 # ================= MAIN PAGE =================
 col_date, col_btn = st.columns([3, 1])
