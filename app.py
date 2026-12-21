@@ -375,7 +375,7 @@ with st.sidebar:
     market_choice = st.radio(
         "🏛️ 시장 선택",
         ["코스피 (KOSPI)", "코스닥 (KOSDAQ)", "전체 (ALL)"],
-        index=0,
+        index=2,
         horizontal=True
     )
     market_map = {
@@ -386,7 +386,7 @@ with st.sidebar:
         "KOSDAQ": "KOSDAQ",
         "ALL": "ALL"
     }
-    market = market_map.get(market_choice, "KOSPI")
+    market = market_map.get(market_choice, "ALL")
 
     # 대상 범위 (Scope)
     st.markdown("<div style='font-size: 0.95rem; font-weight: 700; color: #e2e8f0; margin-bottom: 6px;'>🎯 대상 범위 (Scope)</div>", unsafe_allow_html=True)
@@ -399,7 +399,7 @@ with st.sidebar:
     sel_scope = st.selectbox(
         "대상 범위",
         SCOPES,
-        index=0,
+        index=2,
         label_visibility="collapsed"
     )
 
